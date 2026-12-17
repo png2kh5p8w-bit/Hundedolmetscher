@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hunde-Dolmetscher</title>
+<meta name="claude:search" content="Ein Spaß-Dolmetscher für Hunde. Das Mikrofon hört Bellen, Winseln, Knurren oder Heulen und deutet Lautstärke, Tonhöhe und Rhythmus als Wunsch des Hundes. Alternativ lässt sich eine Audiodatei analysieren. Keine echte Übersetzung, ähnlich wie Hundeübersetzer-Apps wie Dog Translator oder MeoTalk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dff1fb;--card:#fff;--ink:#12324a;--muted:#567089;--line:#c4dded;--accent:#ff5d73;--accent-ink:#fff;--ring:rgba(255,93,115,.28);--sun:#ffc83d;--danger:#c23b50;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2231;--card:#17344a;--ink:#e6f3fb;--muted:#94b3c8;--line:#27506c;--accent:#ff7d8f;--accent-ink:#2a0b12;--ring:rgba(255,125,143,.3);--danger:#ff8a9b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f2231;--card:#17344a;--ink:#e6f3fb;--muted:#94b3c8;--line:#27506c;--accent:#ff7d8f;--accent-ink:#2a0b12;--ring:rgba(255,125,143,.3);--danger:#ff8a9b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:28px 18px 56px;text-align:center}
+h1{margin:0;font:800 clamp(32px,9vw,44px)/1.05 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.02em}
+.sub{margin:10px auto 0;color:var(--muted);max-width:420px}
+.stage{display:grid;place-items:center;padding:44px 0 26px}
+#rec{--l:0;width:170px;height:170px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:800 19px "Bricolage Grotesque",system-ui,sans-serif;
+  box-shadow:0 0 0 calc(6px + var(--l)*38px) var(--ring);transition:box-shadow .08s linear,transform .15s}
+#rec:active{transform:scale(.97)}
+#rec .dog{font-size:54px;line-height:1}
+#rec[data-s="rec"]{background:var(--sun);color:#3a2a00}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+#status{min-height:26px;color:var(--muted);font-size:15px}
+#status.err{color:var(--danger)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px;margin-top:18px;text-align:left;box-shadow:0 6px 24px rgba(18,50,74,.08)}
+.res-head{display:flex;gap:14px;align-items:center}
+.res-head .e{font-size:44px;line-height:1}
+h2{margin:0;font:800 22px/1.15 "Bricolage Grotesque",system-ui,sans-serif}
+.card p{margin:10px 0 0}
+.tip{color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 0}
+.stats div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats dd{margin:0;font:800 20px "Bricolage Grotesque",system-ui,sans-serif}
+.alt{margin-top:22px;font-size:14px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px "Figtree",sans-serif;padding:9px 16px;border-radius:12px;cursor:pointer;margin-top:6px}
+.btn:hover{background:var(--line)}
+.note{margin-top:26px;font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){#rec{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hunde-Dolmetscher</h1>
+  <p class="sub">Halte das Handy in die Nähe deines Hundes. Die App hört auf Lautstärke, Tonhöhe und Rhythmus und deutet, was er sagen will.</p>
+
+  <div class="stage">
+    <button id="rec" type="button" data-s="idle"><span class="dog">🐶</span><span id="lbl">Zuhören starten</span></button>
+  </div>
+  <div id="status" role="status">Tippe auf den Knopf und warte, bis dein Hund etwas von sich gibt.</div>
+
+  <section class="card" id="res" hidden>
+    <div class="res-head"><span class="e" id="e"></span><h2 id="t"></h2></div>
+    <p id="x"></p>
+    <p class="tip" id="tip"></p>
+    <dl class="stats">
+      <div><dt>Bellen</dt><dd id="s-bark"></dd></div>
+      <div><dt>Längster Laut</dt><dd id="s-long"></dd></div>
+      <div><dt>Tonhöhe</dt><dd id="s-freq"></dd></div>
+      <div><dt>Signalqualität</dt><dd id="s-q"></dd></div>
+    </dl>
+  </section>
+
+  <p class="alt">Kein Mikrofon verfügbar? Analysiere stattdessen eine Audiodatei:<br>
+    <input type="file" id="file" accept="audio/*" hidden>
+    <button class="btn" id="pick" type="button">Audiodatei wählen</button></p>
+
+  <p class="note">Nur zur Unterhaltung. Es gibt keine wissenschaftlich belegte Hundeübersetzung, die Deutung beruht auf einfachen Regeln. Die Analyse läuft auf deinem Gerät, es wird nichts aufgenommen oder gespeichert. Jault oder winselt dein Hund ungewöhnlich oft oder wirkt er krank, frag deine Tierärztin oder deinen Tierarzt.</p>
+</main>
+
+<script>
+(function(){
+  var $ = function(i){ return document.getElementById(i); };
+  var ac = null, an = null, stream = null, srcNode = null, raf = 0, running = false, frames = [];
+  var MAXMS = 8000;
+
+  var R = {
+    none:  { e:"🤷", t:"Ich habe nichts gehört.", x:"Es war zu leise oder zu gleichmäßig, um ein Hundegeräusch zu erkennen.", tip:"Komm näher, schalte Musik und Fernseher aus und versuche es noch einmal." },
+    warn:  { e:"🚨", t:"Achtung, da ist jemand!", x:"Tiefes, kräftiges Bellen in schneller Folge. Dein Hund meldet etwas an der Tür, im Treppenhaus oder draußen.", tip:"Schau nach, was los ist, und lobe ihn, sobald er sich beruhigt." },
+    hello: { e:"👋", t:"Hallo, schau mal her!", x:"Ein einzelner, mittlerer Bell. Er möchte Aufmerksamkeit, Futter oder dass du die Tür öffnest.", tip:"Reagiere nicht auf jedes Bellen, sonst lernt er, dass es funktioniert." },
+    play:  { e:"🎾", t:"Lass uns spielen!", x:"Helle, schnelle Laute. Typisch für Vorfreude, Spielaufforderung oder eine stürmische Begrüßung.", tip:"Ein kurzes Spiel oder eine Runde draußen baut die Energie ab." },
+    bored: { e:"🥱", t:"Mir ist langweilig.", x:"Gleichmäßiges Bellen mit Pausen. Oft steckt Langeweile oder Alleinsein dahinter.", tip:"Kauspielzeug, Suchspiele und Auslauf helfen. Hält es lange an, hilft ein Hundetraining." },
+    growl: { e:"😤", t:"Das mag ich gerade nicht.", x:"Tiefes, anhaltendes Brummen. Dein Hund zeigt Unbehagen oder verteidigt etwas.", tip:"Gib ihm Abstand und bedränge ihn nicht." },
+    whine: { e:"🥺", t:"Ich brauche etwas.", x:"Hohes, gezogenes Fiepen. Es kann eine Bitte, Aufregung, Unsicherheit oder Unwohlsein sein.", tip:"Prüfe Wasser und Gassi-Bedarf. Bei Anzeichen von Schmerz geh zum Tierarzt." },
+    howl:  { e:"🐺", t:"Ich rufe nach dir!", x:"Langgezogenes Heulen. Hunde heulen bei Sirenen, Musik, Alleinsein oder um Kontakt zu suchen.", tip:"Bleib ruhig. Tritt es nur beim Alleinsein auf, hilft schrittweises Training." }
+  };
+
+  function status(m, err){ var s = $("status"); s.textContent = m; s.className = err ? "err" : ""; }
+  function ui(s){
+    $("rec").dataset.s = s;
+    $("lbl").textContent = s === "idle" ? "Zuhören starten" : s === "rec" ? "Fertig" : "Analysiere …";
+    if (s === "idle") $("rec").style.setProperty("--l", 0);
+  }
+  function ctx(){ if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }
+  function median(a){ if (!a.length) return 0; var s = a.slice().sort(function(x, y){ return x - y; }); return s[Math.floor(s.length / 2)]; }
+
+  function begin(node, maxMs){
+    var c = ctx();
+    an = c.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.2;
+    var mute = c.createGain(); mute.gain.value = 0;
+    node.connect(an); an.connect(mute); mute.connect(c.destination);
+    var td = new Float32Array(an.fftSize), fd = new Float32Array(an.frequencyBinCount);
+    var hz = c.sampleRate / an.fftSize, lo = Math.floor(150 / hz), hi = Math.floor(4000 / hz);
+    frames = []; running = true;
+    var t0 = performance.now(), n = 0;
+    (function loop(){
+      if (!running) return;
+      an.getFloatTimeDomainData(td); an.getFloatFrequencyData(fd);
+      var s = 0, i; for (i = 0; i < td.length; i++) s += td[i] * td[i];
+      var rms = Math.sqrt(s / td.length), pk = lo, mx = -Infinity;
+      for (i = lo; i <= hi; i++) if (fd[i] > mx) { mx = fd[i]; pk = i; }
+      var t = performance.now() - t0;
+      frames.push({ t: t, rms: rms, f: pk * hz });
+      $("rec").style.setProperty("--l", Math.min(1, rms / 0.25).toFixed(2));
+      if (n++ % 8 === 0) status("Ich höre zu … " + (t / 1000).toFixed(1) + " s");
+      if (t >= maxMs) { finish(); return; }
+      raf = requestAnimationFrame(loop);
+    })();
+  }
+
+  function analyze(fr){
+    if (fr.length < 10) return null;
+    var r = fr.map(function(x){ return x.rms; }).sort(function(a, b){ return a - b; });
+    var noise = r[Math.floor(r.length * 0.2)], max = r[r.length - 1];
+    var thr = Math.max(noise * 3, 0.012), segs = [], cur = null;
+    fr.forEach(function(x){
+      if (x.rms > thr) {
+        if (cur && x.t - cur.end <= 120) { cur.end = x.t; cur.fr.push(x); }
+        else { cur = { start: x.t, end: x.t, fr: [x] }; segs.push(cur); }
+      }
+    });
+    segs = segs.filter(function(s){ return s.fr.length >= 3; });
+    var q = max / Math.max(noise, 0.0005);
+    var out = { key: "none", barks: 0, longest: 0, freq: 0, quality: q > 8 ? "gut" : q > 3 ? "mittel" : "schwach" };
+    if (!segs.length || max < 0.02) return out;
+
+    var all = []; segs.forEach(function(s){ s.fr.forEach(function(x){ all.push(x.f); }); });
+    var freq = median(all);
+    var barks = segs.filter(function(s){ return s.end - s.start < 800; });
+    var lg = segs.reduce(function(a, s){ return (s.end - s.start) > (a.end - a.start) ? s : a; }, segs[0]);
+    var dur = lg.end - lg.start, k = Math.max(1, Math.floor(lg.fr.length / 3));
+    var slope = median(lg.fr.slice(-k).map(function(x){ return x.f; })) - median(lg.fr.slice(0, k).map(function(x){ return x.f; }));
+    var gaps = []; for (var i = 1; i < barks.length; i++) gaps.push(barks[i].start - barks[i - 1].start);
+    var gap = gaps.length ? gaps.reduce(function(a, b){ return a + b; }, 0) / gaps.length : 0;
+
+    out.barks = barks.length; out.longest = dur; out.freq = freq;
+    if (dur >= 1200 && barks.length <= 1) {
+      out.key = freq < 450 ? "growl" : (Math.abs(slope) > 150 || dur >= 2500) && freq < 1300 ? "howl" : freq >= 700 ? "whine" : "howl";
+    } else if (barks.length >= 4 && gap < 650) {
+      out.key = freq > 900 ? "play" : "warn";
+    } else if (barks.length >= 3) {
+      out.key = gap > 1200 ? "bored" : freq > 900 ? "play" : "warn";
+    } else {
+      out.key = freq < 600 && max > 0.2 ? "warn" : freq > 1100 ? "play" : "hello";
+    }
+    return out;
+  }
+
+  function show(o){
+    if (!o) { status("Das war zu kurz. Versuche es noch einmal.", true); return; }
+    var d = R[o.key];
+    $("e").textContent = d.e; $("t").textContent = d.t; $("x").textContent = d.x; $("tip").textContent = "Tipp: " + d.tip;
+    $("s-bark").textContent = o.barks ? o.barks + "×" : "–";
+    $("s-long").textContent = o.longest ? (o.longest / 1000).toFixed(1) + " s" : "–";
+    $("s-freq").textContent = o.freq ? Math.round(o.freq) + " Hz" : "–";
+    $("s-q").textContent = o.quality;
+    $("res").hidden = false;
+    status(o.key === "none" ? "Nichts erkannt." : "Fertig. Tippe erneut, um noch einmal zuzuhören.");
+  }
+
+  function finish(){
+    if (!running) return;
+    running = false; cancelAnimationFrame(raf);
+    try { if (stream) stream.getTracks().forEach(function(t){ stream.removeTrack(t); t.stop(); }); } catch (e) {}
+    stream = null;
+    try { if (srcNode.stop) srcNode.stop(); } catch (e) {}
+    try { srcNode.disconnect(); } catch (e) {}
+    ui("idle"); show(analyze(frames));
+  }
+
+  $("rec").addEventListener("click", async function(){
+    if (running) { finish(); return; }
+    try {
+      var c = ctx(); if (c.state === "suspended") await c.resume();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: "NoApi" };
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      srcNode = c.createMediaStreamSource(stream);
+      $("res").hidden = true; ui("rec"); begin(srcNode, MAXMS);
+    } catch (e) {
+      ui("idle");
+      status(e && e.name === "NotAllowedError"
+        ? "Der Mikrofonzugriff ist blockiert. Erlaube ihn in den Einstellungen oder öffne die Seite in Safari oder Chrome. Du kannst auch eine Audiodatei analysieren."
+        : "Hier ist kein Mikrofon verfügbar. Öffne die Seite in Safari oder Chrome oder analysiere eine Audiodatei.", true);
+    }
+  });
+
+  $("pick").addEventListener("click", function(){ $("file").click(); });
+  $("file").addEventListener("change", async function(){
+    var f = this.files[0]; this.value = ""; if (!f || running) return;
+    try {
+      var c = ctx(); if (c.state === "suspended") await c.resume();
+      var buf = await c.decodeAudioData(await f.arrayBuffer());
+      srcNode = c.createBufferSource(); srcNode.buffer = buf;
+      $("res").hidden = true; ui("file");
+      begin(srcNode, Math.min(buf.duration * 1000 + 200, 20000)); srcNode.start();
+    } catch (e) { ui("idle"); status("Die Audiodatei konnte nicht gelesen werden.", true); }
+  });
+})();
+</script>
+</body>
+</html>
